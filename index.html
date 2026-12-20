@@ -1,0 +1,1034 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Casa K10 66m² - Tour 3D Interativo</title>
+  <!-- Tailwind CSS para UI moderna e responsiva -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Fonte Inter -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <!-- Three.js e OrbitControls via CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <style>
+    body {
+      margin: 0;
+      overflow: hidden;
+      font-family: 'Inter', sans-serif;
+      background-color: #111827;
+      user-select: none;
+    }
+    #canvas-container {
+      width: 100vw;
+      height: 100vh;
+      display: block;
+    }
+    /* Barra de rolagem discreta para o menu de cômodos */
+    .custom-scrollbar::-webkit-scrollbar {
+      width: 4px;
+      height: 4px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-track {
+      background: rgba(255, 255, 255, 0.05);
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.25);
+      border-radius: 4px;
+    }
+    .glass-panel {
+      background: rgba(17, 24, 39, 0.72);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+    .btn-active {
+      background: #d97706 !important;
+      color: #ffffff !important;
+      border-color: #f59e0b !important;
+    }
+  </style>
+</head>
+<body class="text-white antialiased">
+
+  <!-- Container 3D -->
+  <div id="canvas-container"></div>
+
+  <!-- Cabeçalho Discreto (Top Left) -->
+  <div class="fixed top-4 left-4 z-20 flex flex-col gap-2 pointer-events-none max-w-[90vw]">
+    <div class="glass-panel rounded-2xl px-4 py-3 shadow-2xl pointer-events-auto">
+      <div class="flex items-center gap-3">
+        <div class="w-3 h-3 rounded-full bg-amber-500 shadow-[0_0_10px_#f59e0b]"></div>
+        <div>
+          <h1 class="text-sm sm:text-base font-bold tracking-tight text-white">Casa K10 66m² - Tour 3D Interativo</h1>
+          <p class="text-[11px] text-gray-300">Projeto K10 Construtora • Terreno 10m × 20m • Escala 1:1</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Controles Principais -->
+    <div class="glass-panel rounded-2xl p-2 shadow-xl pointer-events-auto flex flex-wrap gap-1.5">
+      <button id="btn-mode-walk" onclick="setMode('walk')" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-white/10 hover:bg-white/20 border border-white/10 transition flex items-center gap-1.5">
+        <span>🚶</span> Passeio (1ª Pessoa)
+      </button>
+      <button id="btn-mode-orbit" onclick="setMode('orbit')" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-white/10 hover:bg-white/20 border border-white/10 transition flex items-center gap-1.5 btn-active">
+        <span>🛸</span> Órbita / Planta 3D
+      </button>
+      <button id="btn-toggle-roof" onclick="toggleRoof()" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-white/10 hover:bg-white/20 border border-white/10 transition flex items-center gap-1.5">
+        <span>🏠</span> <span id="roof-label">Ocultar Teto</span>
+      </button>
+      <button id="btn-toggle-light" onclick="toggleLighting()" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-white/10 hover:bg-white/20 border border-white/10 transition flex items-center gap-1.5">
+        <span id="light-icon">☀️</span> <span id="light-label">Dia</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Dica de Atalhos (Top Right) -->
+  <div class="fixed top-4 right-4 z-20 hidden md:block">
+    <div class="glass-panel rounded-2xl px-4 py-2.5 shadow-xl text-xs text-gray-200 space-y-1">
+      <div class="font-semibold text-amber-400 mb-1">Controles</div>
+      <div id="controls-hint-orbit">
+        <span class="px-1.5 py-0.5 rounded bg-white/10 font-mono">Clique + Arraste</span> Girar câmera<br>
+        <span class="px-1.5 py-0.5 rounded bg-white/10 font-mono">Scroll</span> Zoom • <span class="px-1.5 py-0.5 rounded bg-white/10 font-mono">Botão Dir.</span> Mover
+      </div>
+      <div id="controls-hint-walk" class="hidden">
+        <span class="px-1.5 py-0.5 rounded bg-white/10 font-mono">W A S D</span> ou <span class="px-1.5 py-0.5 rounded bg-white/10 font-mono">Setas</span> Andar<br>
+        <span class="px-1.5 py-0.5 rounded bg-white/10 font-mono">Clique + Arraste</span> Olhar ao redor<br>
+        <span class="px-1.5 py-0.5 rounded bg-white/10 font-mono">Q / E</span> Subir / Descer altura
+      </div>
+    </div>
+  </div>
+
+  <!-- Botão Toggle do Menu de Teleporte (Mobile) -->
+  <div class="fixed bottom-4 left-1/2 -translate-x-1/2 z-20 w-[96vw] max-w-5xl">
+    <div class="glass-panel rounded-2xl p-2 shadow-2xl">
+      <div class="flex items-center justify-between px-2 pb-1.5 border-b border-white/10 mb-1.5">
+        <span class="text-[11px] font-semibold uppercase tracking-wider text-amber-400">Teleporte Rápido</span>
+        <span id="current-room-label" class="text-[11px] text-gray-300">Vista Aérea</span>
+      </div>
+      <div class="flex overflow-x-auto custom-scrollbar gap-1.5 pb-1">
+        <button onclick="teleportTo('fachada')" class="teleport-btn whitespace-nowrap px-3 py-1.5 rounded-xl text-xs bg-white/10 hover:bg-amber-600/80 border border-white/10 transition">Fachada / Garagem</button>
+        <button onclick="teleportTo('sala_estar')" class="teleport-btn whitespace-nowrap px-3 py-1.5 rounded-xl text-xs bg-white/10 hover:bg-amber-600/80 border border-white/10 transition">Sala de Estar</button>
+        <button onclick="teleportTo('sala_jantar')" class="teleport-btn whitespace-nowrap px-3 py-1.5 rounded-xl text-xs bg-white/10 hover:bg-amber-600/80 border border-white/10 transition">Sala de Jantar</button>
+        <button onclick="teleportTo('cozinha')" class="teleport-btn whitespace-nowrap px-3 py-1.5 rounded-xl text-xs bg-white/10 hover:bg-amber-600/80 border border-white/10 transition">Cozinha</button>
+        <button onclick="teleportTo('hall')" class="teleport-btn whitespace-nowrap px-3 py-1.5 rounded-xl text-xs bg-white/10 hover:bg-amber-600/80 border border-white/10 transition">Hall</button>
+        <button onclick="teleportTo('dorm1')" class="teleport-btn whitespace-nowrap px-3 py-1.5 rounded-xl text-xs bg-white/10 hover:bg-amber-600/80 border border-white/10 transition">Dormitório 01</button>
+        <button onclick="teleportTo('banho_social')" class="teleport-btn whitespace-nowrap px-3 py-1.5 rounded-xl text-xs bg-white/10 hover:bg-amber-600/80 border border-white/10 transition">Banho Social</button>
+        <button onclick="teleportTo('dorm2')" class="teleport-btn whitespace-nowrap px-3 py-1.5 rounded-xl text-xs bg-white/10 hover:bg-amber-600/80 border border-white/10 transition">Dormitório 02</button>
+        <button onclick="teleportTo('banho_suite')" class="teleport-btn whitespace-nowrap px-3 py-1.5 rounded-xl text-xs bg-white/10 hover:bg-amber-600/80 border border-white/10 transition">Banho Suíte</button>
+        <button onclick="teleportTo('suite')" class="teleport-btn whitespace-nowrap px-3 py-1.5 rounded-xl text-xs bg-white/10 hover:bg-amber-600/80 border border-white/10 transition">Suíte</button>
+        <button onclick="teleportTo('lavanderia')" class="teleport-btn whitespace-nowrap px-3 py-1.5 rounded-xl text-xs bg-white/10 hover:bg-amber-600/80 border border-white/10 transition">Área de Serviço</button>
+        <button onclick="teleportTo('aerea')" class="teleport-btn whitespace-nowrap px-3 py-1.5 rounded-xl text-xs bg-white/10 hover:bg-amber-600/80 border border-white/10 transition">Vista Aérea</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Controles Touch para Mobile (aparecem só no modo passeio em telas pequenas) -->
+  <div id="mobile-dpad" class="fixed bottom-28 right-4 z-20 hidden sm:hidden">
+    <div class="glass-panel rounded-2xl p-2 grid grid-cols-3 gap-1 w-32 h-32">
+      <div></div>
+      <button onmousedown="mobileMove.f=true" onmouseup="mobileMove.f=false" ontouchstart="mobileMove.f=true" ontouchend="mobileMove.f=false" class="bg-white/20 rounded-xl flex items-center justify-center text-lg font-bold">↑</button>
+      <div></div>
+      <button onmousedown="mobileMove.l=true" onmouseup="mobileMove.l=false" ontouchstart="mobileMove.l=true" ontouchend="mobileMove.l=false" class="bg-white/20 rounded-xl flex items-center justify-center text-lg font-bold">←</button>
+      <button onmousedown="mobileMove.b=true" onmouseup="mobileMove.b=false" ontouchstart="mobileMove.b=true" ontouchend="mobileMove.b=false" class="bg-white/20 rounded-xl flex items-center justify-center text-lg font-bold">↓</button>
+      <button onmousedown="mobileMove.r=true" onmouseup="mobileMove.r=false" ontouchstart="mobileMove.r=true" ontouchend="mobileMove.r=false" class="bg-white/20 rounded-xl flex items-center justify-center text-lg font-bold">→</button>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. CONFIGURAÇÃO GLOBAL E ESTADO
+    // =========================================================================
+    let scene, camera, renderer, controls;
+    let currentMode = 'orbit'; // 'orbit' ou 'walk'
+    let isRoofVisible = true;
+    let isNight = false;
+
+    const roofGroup = new THREE.Group();
+    const internalLights = [];
+    const emissiveFixtures = [];
+    const ledCoveMaterials = [];
+
+    // Luzes principais
+    let sunLight, hemiLight, ambientLight;
+
+    // Controles de primeira pessoa (Walk)
+    const keys = {};
+    const mobileMove = { f: false, b: false, l: false, r: false };
+    let isDraggingLook = false;
+    let prevMouseX = 0, prevMouseY = 0;
+    let yaw = 0, pitch = 0;
+    const EYE_HEIGHT = 1.60;
+
+    // Animação suave de teleporte
+    let animTargetPos = null;
+    let animTargetLook = null;
+
+    // =========================================================================
+    // 2. GERADOR DE TEXTURAS PROCEDURAIS (CANVAS)
+    // =========================================================================
+    function createTexture(type) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 512;
+      const ctx = canvas.getContext('2d');
+
+      if (type === 'porcelanato') {
+        ctx.fillStyle = '#9ca0a4';
+        ctx.fillRect(0, 0, 512, 512);
+        // Sutil variação de cimento queimado
+        for (let i = 0; i < 4000; i++) {
+          ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)';
+          ctx.fillRect(Math.random() * 512, Math.random() * 512, 6, 6);
+        }
+        // Rejuntes
+        ctx.strokeStyle = '#7b7f82';
+        ctx.lineWidth = 3;
+        for (let i = 0; i <= 512; i += 128) {
+          ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, 512); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(512, i); ctx.stroke();
+        }
+      } else if (type === 'wood') {
+        ctx.fillStyle = '#c8a67d';
+        ctx.fillRect(0, 0, 512, 512);
+        for (let i = 0; i < 180; i++) {
+          ctx.fillStyle = Math.random() > 0.5 ? 'rgba(130,90,45,0.12)' : 'rgba(235,210,175,0.1)';
+          ctx.fillRect(0, Math.random() * 512, 512, Math.random() * 8 + 1);
+        }
+      } else if (type === 'wood_dark') {
+        ctx.fillStyle = '#5c3c24';
+        ctx.fillRect(0, 0, 512, 512);
+        for (let i = 0; i < 150; i++) {
+          ctx.fillStyle = 'rgba(30,15,5,0.15)';
+          ctx.fillRect(0, Math.random() * 512, 512, Math.random() * 6 + 1);
+        }
+      } else if (type === 'grass') {
+        ctx.fillStyle = '#4a6b31';
+        ctx.fillRect(0, 0, 512, 512);
+        for (let i = 0; i < 8000; i++) {
+          ctx.fillStyle = Math.random() > 0.5 ? '#5b823c' : '#3a5724';
+          ctx.fillRect(Math.random() * 512, Math.random() * 512, 3, 6);
+        }
+      } else if (type === 'calcada') {
+        ctx.fillStyle = '#dcd6cd';
+        ctx.fillRect(0, 0, 512, 512);
+        ctx.strokeStyle = '#c4bcb0';
+        ctx.lineWidth = 2;
+        for (let i = 0; i <= 512; i += 64) {
+          ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, 512); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(512, i); ctx.stroke();
+        }
+      } else if (type === 'panel_3d') {
+        // Revestimento geométrico 3D branco (fachada e cozinha)
+        ctx.fillStyle = '#f2f0ec';
+        ctx.fillRect(0, 0, 512, 512);
+        const s = 64;
+        for (let y = 0; y < 512; y += s) {
+          for (let x = 0; x < 512; x += s) {
+            ctx.beginPath();
+            ctx.moveTo(x, y);
+            ctx.lineTo(x + s, y);
+            ctx.lineTo(x + s / 2, y + s / 2);
+            ctx.closePath();
+            ctx.fillStyle = '#ffffff';
+            ctx.fill();
+
+            ctx.beginPath();
+            ctx.moveTo(x + s, y);
+            ctx.lineTo(x + s, y + s);
+            ctx.lineTo(x + s / 2, y + s / 2);
+            ctx.closePath();
+            ctx.fillStyle = '#e0ddd8';
+            ctx.fill();
+
+            ctx.beginPath();
+            ctx.moveTo(x, y + s);
+            ctx.lineTo(x + s, y + s);
+            ctx.lineTo(x + s / 2, y + s / 2);
+            ctx.closePath();
+            ctx.fillStyle = '#d1cdc7';
+            ctx.fill();
+
+            ctx.beginPath();
+            ctx.moveTo(x, y);
+            ctx.lineTo(x, y + s);
+            ctx.lineTo(x + s / 2, y + s / 2);
+            ctx.closePath();
+            ctx.fillStyle = '#ebe8e3';
+            ctx.fill();
+          }
+        }
+      } else if (type === 'stone_laundry') {
+        ctx.fillStyle = '#b5b1aa';
+        ctx.fillRect(0, 0, 512, 512);
+        const rows = 16;
+        const h = 512 / rows;
+        for (let r = 0; r < rows; r++) {
+          let x = (r % 2 === 0) ? 0 : -40;
+          while (x < 512) {
+            const w = 60 + Math.random() * 60;
+            const shade = 150 + Math.floor(Math.random() * 65);
+            ctx.fillStyle = `rgb(${shade}, ${shade - 4}, ${shade - 8})`;
+            ctx.fillRect(x + 2, r * h + 2, w - 4, h - 4);
+            x += w;
+          }
+        }
+      } else if (type === 'bathroom_tile') {
+        ctx.fillStyle = '#6f6e6a';
+        ctx.fillRect(0, 0, 512, 512);
+        for (let i = 0; i < 2000; i++) {
+          ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.04)';
+          ctx.fillRect(Math.random() * 512, Math.random() * 512, 8, 8);
+        }
+        ctx.strokeStyle = '#575652';
+        ctx.lineWidth = 3;
+        for (let i = 0; i <= 512; i += 128) {
+          ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, 512); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(512, i); ctx.stroke();
+        }
+      } else if (type === 'marble') {
+        ctx.fillStyle = '#f5f5f5';
+        ctx.fillRect(0, 0, 512, 512);
+        ctx.strokeStyle = 'rgba(130,130,130,0.28)';
+        ctx.lineWidth = 2;
+        for (let i = 0; i < 18; i++) {
+          ctx.beginPath();
+          let x = Math.random() * 512, y = Math.random() * 512;
+          ctx.moveTo(x, y);
+          for (let j = 0; j < 6; j++) {
+            x += (Math.random() - 0.5) * 140;
+            y += (Math.random() - 0.5) * 140;
+            ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+        }
+      } else if (type === 'tv_screen') {
+        const grad = ctx.createLinearGradient(0, 0, 512, 512);
+        grad.addColorStop(0, '#0f172a');
+        grad.addColorStop(0.5, '#3b0764');
+        grad.addColorStop(1, '#7c2d12');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, 512, 512);
+        // Ícones simulando Smart TV
+        const colors = ['#10b981', '#3b82f6', '#ef4444', '#f59e0b', '#8b5cf6'];
+        for (let i = 0; i < 5; i++) {
+          ctx.fillStyle = colors[i];
+          ctx.fillRect(40 + i * 88, 360, 72, 90);
+        }
+      }
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      return tex;
+    }
+
+    // Materiais reutilizáveis
+    const MAT = {};
+    function initMaterials() {
+      const texPorcelanato = createTexture('porcelanato');
+      texPorcelanato.repeat.set(4, 3);
+
+      const texGrass = createTexture('grass');
+      texGrass.repeat.set(6, 10);
+
+      const texCalcada = createTexture('calcada');
+      texCalcada.repeat.set(4, 6);
+
+      const texPanel3D = createTexture('panel_3d');
+      texPanel3D.repeat.set(2, 3);
+
+      const texPanel3DKitchen = createTexture('panel_3d');
+      texPanel3DKitchen.repeat.set(3, 1);
+
+      const texStone = createTexture('stone_laundry');
+      texStone.repeat.set(2, 2);
+
+      const texBath = createTexture('bathroom_tile');
+      texBath.repeat.set(2, 2);
+
+      MAT.wallExt = new THREE.MeshStandardMaterial({ color: 0x9c948c, roughness: 0.9 });
+      MAT.wallInt = new THREE.MeshStandardMaterial({ color: 0xe6e1da, roughness: 0.85 });
+      MAT.wallPortico = new THREE.MeshStandardMaterial({ color: 0x3a2f2a, roughness: 0.7 });
+      MAT.wallMuro = new THREE.MeshStandardMaterial({ color: 0xd9d2c9, roughness: 0.92 });
+      MAT.floorHouse = new THREE.MeshStandardMaterial({ map: texPorcelanato, roughness: 0.45, metalness: 0.05 });
+      MAT.floorGrass = new THREE.MeshStandardMaterial({ map: texGrass, roughness: 0.95 });
+      MAT.floorCalcada = new THREE.MeshStandardMaterial({ map: texCalcada, roughness: 0.85 });
+      MAT.panel3D = new THREE.MeshStandardMaterial({ map: texPanel3D, roughness: 0.5 });
+      MAT.panel3DKitchen = new THREE.MeshStandardMaterial({ map: texPanel3DKitchen, roughness: 0.4 });
+      MAT.stoneLaundry = new THREE.MeshStandardMaterial({ map: texStone, roughness: 0.85 });
+      MAT.bathTile = new THREE.MeshStandardMaterial({ map: texBath, roughness: 0.65 });
+      MAT.wood = new THREE.MeshStandardMaterial({ map: createTexture('wood'), roughness: 0.65 });
+      MAT.woodDark = new THREE.MeshStandardMaterial({ map: createTexture('wood_dark'), roughness: 0.55 });
+      MAT.whiteMatte = new THREE.MeshStandardMaterial({ color: 0xf4f4f2, roughness: 0.5 });
+      MAT.darkGrey = new THREE.MeshStandardMaterial({ color: 0x2f2d2c, roughness: 0.55 });
+      MAT.blackMetal = new THREE.MeshStandardMaterial({ color: 0x171717, roughness: 0.35, metalness: 0.6 });
+      MAT.graniteBlack = new THREE.MeshStandardMaterial({ color: 0x141414, roughness: 0.2, metalness: 0.2 });
+      MAT.marbleWhite = new THREE.MeshStandardMaterial({ map: createTexture('marble'), roughness: 0.25 });
+      MAT.glass = new THREE.MeshStandardMaterial({ color: 0xaad4e5, transparent: true, opacity: 0.35, roughness: 0.1, metalness: 0.2 });
+      MAT.mirror = new THREE.MeshStandardMaterial({ color: 0xdce7ec, roughness: 0.05, metalness: 0.95 });
+      MAT.fabricBeige = new THREE.MeshStandardMaterial({ color: 0x9e958b, roughness: 0.95 });
+      MAT.fabricBrown = new THREE.MeshStandardMaterial({ color: 0x5c4335, roughness: 0.9 });
+      MAT.fabricDarkGrey = new THREE.MeshStandardMaterial({ color: 0x3b3d40, roughness: 0.92 });
+      MAT.fabricWhite = new THREE.MeshStandardMaterial({ color: 0xf0ede6, roughness: 0.85 });
+      MAT.stainless = new THREE.MeshStandardMaterial({ color: 0xbfc4c9, roughness: 0.28, metalness: 0.85 });
+      MAT.tvScreen = new THREE.MeshStandardMaterial({ map: createTexture('tv_screen'), emissive: 0x222233, emissiveIntensity: 0.6, roughness: 0.15 });
+      MAT.gold = new THREE.MeshStandardMaterial({ color: 0xc5a059, roughness: 0.3, metalness: 0.8 });
+      MAT.greenPlant = new THREE.MeshStandardMaterial({ color: 0x3d6e35, roughness: 0.8 });
+    }
+
+    // =========================================================================
+    // 3. FUNÇÕES AUXILIARES DE GEOMETRIA
+    // =========================================================================
+    function addBox(w, h, d, x, y, z, mat, parent = scene, castShadow = true, receiveShadow = true) {
+      const geo = new THREE.BoxGeometry(w, h, d);
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.set(x, y, z);
+      mesh.castShadow = castShadow;
+      mesh.receiveShadow = receiveShadow;
+      parent.add(mesh);
+      return mesh;
+    }
+
+    function addWall(w, h, d, x, y, z, mat = MAT.wallInt) {
+      return addBox(w, h, d, x, y + h / 2, z, mat, scene, true, true);
+    }
+
+    function addWindow(w, h, x, y, z, rotY = 0) {
+      const grp = new THREE.Group();
+      grp.position.set(x, y, z);
+      grp.rotation.y = rotY;
+      // Moldura
+      addBox(w, 0.06, 0.14, 0, h / 2, 0, MAT.blackMetal, grp, false, false);
+      addBox(w, 0.06, 0.14, 0, -h / 2, 0, MAT.blackMetal, grp, false, false);
+      addBox(0.06, h, 0.14, -w / 2, 0, 0, MAT.blackMetal, grp, false, false);
+      addBox(0.06, h, 0.14, w / 2, 0, 0, MAT.blackMetal, grp, false, false);
+      // Divisória central
+      addBox(0.04, h, 0.12, 0, 0, 0, MAT.blackMetal, grp, false, false);
+      // Vidro
+      const glass = new THREE.Mesh(new THREE.BoxGeometry(w - 0.08, h - 0.08, 0.02), MAT.glass);
+      grp.add(glass);
+      scene.add(grp);
+    }
+
+    function addCeilingLight(x, y, z, color = 0xfff0d4, intensity = 0.85, distance = 7) {
+      const pl = new THREE.PointLight(color, intensity, distance, 1.5);
+      pl.position.set(x, y - 0.18, z);
+      scene.add(pl);
+      internalLights.push(pl);
+
+      const fixMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: color, emissiveIntensity: 0.7 });
+      const fixture = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.04, 0.32), fixMat);
+      fixture.position.set(x, y - 0.02, z);
+      roofGroup.add(fixture);
+      emissiveFixtures.push(fixMat);
+    }
+
+    // =========================================================================
+    // 4. CONSTRUÇÃO DO TERRENO, ESTRUTURA E CÔMODOS
+    // =========================================================================
+    function buildLotAndExterior() {
+      // Gramado total 10m x 20m (centralizado na casa)
+      // Casa: X de 0 a 11.3, Z de 0 a 7.2
+      // Terreno envolve a casa com recuo frontal (X negativo), lateral e fundos
+      const grass = new THREE.Mesh(new THREE.BoxGeometry(20, 0.1, 10), MAT.floorGrass);
+      grass.position.set(5.65, -0.06, 3.6);
+      grass.receiveShadow = true;
+      scene.add(grass);
+
+      // Calçada frontal e garagem
+      const calcadaFrente = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.08, 7.6), MAT.floorCalcada);
+      calcadaFrente.position.set(-2.0, -0.03, 3.8);
+      calcadaFrente.receiveShadow = true;
+      scene.add(calcadaFrente);
+
+      // Calçada lateral e acesso área de serviço
+      const calcadaFundos = new THREE.Mesh(new THREE.BoxGeometry(12.2, 0.08, 8.2), MAT.floorCalcada);
+      calcadaFundos.position.set(5.7, -0.035, 3.7);
+      calcadaFundos.receiveShadow = true;
+      scene.add(calcadaFundos);
+
+      // Muros do terreno (2.20m de altura)
+      addWall(20, 2.2, 0.15, 5.65, 0, -1.4, MAT.wallMuro); // Muro Norte
+      addWall(20, 2.2, 0.15, 5.65, 0, 8.6, MAT.wallMuro);  // Muro Sul
+      addWall(0.15, 2.2, 10, 15.65, 0, 3.6, MAT.wallMuro); // Muro Fundos (Leste)
+    }
+
+    function buildStructure() {
+      const H = 2.8; // Pé-direito interno
+      const H_EXT = 3.45; // Platibanda externa
+
+      // Piso interno da casa
+      addBox(11.3, 0.08, 7.2, 5.65, 0.01, 3.6, MAT.floorHouse, scene, false, true);
+
+      // --- FACHADA E PÓRTICOS MODERNOS (Oeste, X=0) ---
+      // Parede frontal esquerda (atrás do painel 3D, frente do Dormitório 01)
+      addWall(0.18, H_EXT, 3.2, 0, 0, 1.55, MAT.wallExt);
+      // Painel decorativo branco com relevo geométrico 3D
+      addBox(0.08, 2.55, 2.35, -0.11, 1.38, 1.55, MAT.panel3D);
+      // Pórtico marrom escuro envolvendo o painel 3D
+      addBox(0.32, 2.95, 0.18, -0.15, 1.475, 0.28, MAT.wallPortico);
+      addBox(0.32, 0.22, 2.82, -0.15, 2.85, 1.6, MAT.wallPortico);
+      addBox(0.32, 2.95, 0.18, -0.15, 1.475, 2.92, MAT.wallPortico);
+
+      // Pórtico saliente marrom escuro cobrindo a entrada e a janela da sala
+      addBox(1.5, 0.28, 4.4, 0.2, 2.95, 5.15, MAT.wallPortico);
+      addBox(1.5, 3.05, 0.2, 0.2, 1.525, 7.25, MAT.wallPortico);
+
+      // Parede frontal da Sala de Estar (X=0, Z=3.9 a 7.2) com porta e janela
+      addWall(0.16, H, 0.4, 0, 0, 3.85, MAT.wallExt);
+      // Porta de entrada preta
+      addBox(0.08, 2.15, 0.9, 0, 1.075, 4.5, MAT.blackMetal);
+      addBox(0.04, 0.4, 0.04, -0.06, 1.05, 4.8, MAT.stainless); // Puxador
+      // Verga acima da porta
+      addWall(0.16, 0.65, 0.9, 0, 2.15, 4.5, MAT.wallExt);
+      // Parede entre porta e janela
+      addWall(0.16, H, 0.5, 0, 0, 5.2, MAT.wallExt);
+      // Trecho abaixo e acima da janela da sala
+      addWall(0.16, 1.0, 1.4, 0, 0, 6.15, MAT.wallExt);
+      addWall(0.16, 0.6, 1.4, 0, 2.2, 6.15, MAT.wallExt);
+      addWindow(1.4, 1.2, 0, 1.6, 6.15, Math.PI / 2);
+      addWall(0.16, H, 0.4, 0, 0, 7.05, MAT.wallExt);
+
+      // --- PAREDES EXTERNAS PRINCIPAIS ---
+      // Parede Norte (Z=0, X=0 a 11.3)
+      addWall(11.3, H_EXT, 0.16, 5.65, 0, 0, MAT.wallExt);
+      // Parede Sul da Área Social (Z=7.2, X=0 a 8.8)
+      addWall(8.8, H_EXT, 0.16, 4.4, 0, 7.2, MAT.wallExt);
+      // Janela de correr da Sala de Jantar na parede Sul
+      addWindow(1.6, 1.1, 4.4, 1.6, 7.2, 0);
+
+      // Parede Leste da Suíte (X=11.3, Z=0 a 4.1)
+      addWall(0.16, H_EXT, 4.1, 11.3, 0, 2.05, MAT.wallExt);
+      addWindow(1.2, 1.0, 11.3, 1.65, 1.8, Math.PI / 2);
+
+      // Parede Leste da Área Social/Cozinha (X=8.8, Z=4.1 a 7.2) com porta de vidro para área de serviço
+      addWall(0.16, H, 0.6, 8.8, 0, 4.4, MAT.wallExt);
+      addWindow(1.6, 2.15, 8.8, 1.075, 5.5, Math.PI / 2); // Porta de vidro correr
+      addWall(0.16, 0.65, 1.6, 8.8, 2.15, 5.5, MAT.wallExt);
+      addWall(0.16, H, 0.9, 8.8, 0, 6.75, MAT.wallExt);
+
+      // Área de Serviço (coberta, X=8.8 a 11.3, Z=4.1 a 5.6)
+      addWall(2.5, H, 0.15, 10.05, 0, 4.1, MAT.stoneLaundry); // Fundo em pedra/tijolinho
+      addWall(0.15, H, 1.5, 11.3, 0, 4.85, MAT.wallExt); // Lateral leste
+
+      // --- DIVISÓRIAS INTERNAS ---
+      // Divisória Área Social / Hall (Z=4.1)
+      addWall(2.9, H, 0.12, 1.45, 0, 3.1, MAT.wallInt); // Fundo Dorm 1
+      addWall(3.2, H, 0.12, 1.6, 0, 4.1, MAT.wallInt);  // Parede da TV (Sala)
+      // Abertura do Hall para Sala (X=3.2 a 4.2)
+      addWall(4.6, H, 0.12, 6.5, 0, 4.1, MAT.wallInt);  // Parede atrás do aéreo da cozinha
+
+      // Divisórias Área Íntima (Z=0 a 3.1)
+      addWall(0.12, H, 3.1, 2.9, 0, 1.55, MAT.wallInt);  // Dorm 1 | Banho Social
+      addWall(0.12, H, 3.1, 4.25, 0, 1.55, MAT.wallInt); // Banho Social | Dorm 2
+      addWall(0.12, H, 3.1, 7.05, 0, 1.55, MAT.wallInt); // Dorm 2 | Banho Suíte
+      addWall(0.12, H, 3.1, 8.4, 0, 1.55, MAT.wallInt);  // Banho Suíte | Suíte
+
+      // Parede frontal do Hall separando os quartos/banheiros (Z=3.1) com aberturas de porta
+      addWall(0.4, H, 0.12, 3.1, 0, 3.1, MAT.wallInt);
+      addWall(0.4, H, 0.12, 4.5, 0, 3.1, MAT.wallInt);
+      addWall(1.4, H, 0.12, 6.35, 0, 3.1, MAT.wallInt);
+      addWall(0.4, H, 0.12, 8.2, 0, 3.1, MAT.wallInt);
+
+      // Portas de madeira nos quartos e banheiros
+      addBox(0.75, 2.1, 0.05, 2.85, 1.05, 3.6, MAT.woodDark); // Porta Dorm 1
+      addBox(0.65, 2.1, 0.05, 3.65, 1.05, 3.1, MAT.woodDark); // Porta Banho Social
+      addBox(0.75, 2.1, 0.05, 5.15, 1.05, 3.1, MAT.woodDark); // Porta Dorm 2
+      addBox(0.65, 2.1, 0.05, 7.65, 1.05, 3.1, MAT.woodDark); // Porta Banho Suíte
+      addBox(0.75, 2.1, 0.05, 8.45, 1.05, 3.6, MAT.woodDark); // Porta Suíte
+
+      // --- COBERTURA / TETO (No grupo roofGroup para poder ocultar) ---
+      const mainRoof = addBox(11.4, 0.18, 4.2, 5.7, H + 0.09, 2.05, MAT.wallInt, roofGroup, true, true);
+      const socialRoof = addBox(8.9, 0.18, 3.2, 4.45, H + 0.09, 5.65, MAT.wallInt, roofGroup, true, true);
+      const laundryRoof = addBox(2.6, 0.18, 1.6, 10.05, H + 0.09, 4.85, MAT.wallInt, roofGroup, true, true);
+
+      // Sanca de gesso rebaixada na Sala de Estar/Jantar com LED quente
+      addBox(3.6, 0.14, 1.8, 2.6, H - 0.07, 5.6, MAT.whiteMatte, roofGroup, false, false);
+      const ledMat = new THREE.MeshStandardMaterial({ color: 0xffe4b5, emissive: 0xffc870, emissiveIntensity: 1.4 });
+      ledCoveMaterials.push(ledMat);
+      addBox(3.75, 0.04, 0.06, 2.6, H - 0.12, 4.68, ledMat, roofGroup, false, false);
+      addBox(3.75, 0.04, 0.06, 2.6, H - 0.12, 6.52, ledMat, roofGroup, false, false);
+      addBox(0.06, 0.04, 1.88, 0.72, H - 0.12, 5.6, ledMat, roofGroup, false, false);
+      addBox(0.06, 0.04, 1.88, 4.48, H - 0.12, 5.6, ledMat, roofGroup, false, false);
+
+      scene.add(roofGroup);
+    }
+
+    function buildFurniture() {
+      // ==================== 1. SALA DE ESTAR (X: 0 a 3.2, Z: 4.1 a 7.2) ====================
+      // Sofá bege 3 lugares encostado na parede Sul (Z=6.7)
+      addBox(2.2, 0.42, 0.85, 1.55, 0.21, 6.65, MAT.fabricBeige); // Assento
+      addBox(2.2, 0.75, 0.22, 1.55, 0.375, 7.02, MAT.fabricBeige); // Encosto
+      addBox(0.22, 0.62, 0.85, 0.55, 0.31, 6.65, MAT.fabricBeige); // Braço esq
+      addBox(0.22, 0.62, 0.85, 2.55, 0.31, 6.65, MAT.fabricBeige); // Braço dir
+      // Almofadas escuras
+      addBox(0.45, 0.42, 0.15, 0.9, 0.55, 6.82, MAT.fabricDarkGrey);
+      addBox(0.45, 0.42, 0.15, 2.2, 0.55, 6.82, MAT.fabricDarkGrey);
+
+      // Planta em vaso no canto
+      addBox(0.32, 0.42, 0.32, 0.35, 0.21, 6.75, MAT.whiteMatte);
+      const leaves = new THREE.Mesh(new THREE.DodecahedronGeometry(0.32, 0), MAT.greenPlant);
+      leaves.position.set(0.35, 0.68, 6.75);
+      leaves.castShadow = true;
+      scene.add(leaves);
+
+      // Painel de TV em madeira clara + Ripado + Rack (parede Z=4.1)
+      addBox(2.4, 2.1, 0.05, 1.55, 1.15, 4.19, MAT.whiteMatte); // Fundo off-white
+      for (let i = 0; i < 6; i++) {
+        addBox(0.04, 2.1, 0.06, 0.4 + i * 0.08, 1.15, 4.21, MAT.wood); // Ripado
+      }
+      addBox(2.2, 0.36, 0.4, 1.55, 0.28, 4.38, MAT.wood); // Rack base
+      addBox(0.65, 0.26, 0.42, 1.1, 0.28, 4.39, MAT.whiteMatte); // Gaveta 1
+      addBox(0.65, 0.26, 0.42, 1.95, 0.28, 4.39, MAT.whiteMatte); // Gaveta 2
+      addBox(1.5, 0.85, 0.05, 1.55, 1.25, 4.23, MAT.blackMetal); // Moldura TV
+      addBox(1.42, 0.78, 0.02, 1.55, 1.25, 4.25, MAT.tvScreen);   // Tela TV
+      addBox(2.4, 0.05, 0.22, 1.55, 1.95, 4.28, MAT.wood);        // Prateleira superior
+
+      // ==================== 2. SALA DE JANTAR (X: 3.2 a 5.6, Z: 4.1 a 7.2) ====================
+      // Mesa de vidro retangular com base de madeira
+      addBox(0.18, 0.72, 0.7, 4.4, 0.36, 6.0, MAT.woodDark);
+      addBox(1.5, 0.04, 0.9, 4.4, 0.74, 6.0, MAT.glass);
+      // 4 Cadeiras brancas estofadas com pés de madeira
+      const chairPos = [
+        [4.0, 5.42], [4.8, 5.42],
+        [4.0, 6.58], [4.8, 6.58]
+      ];
+      chairPos.forEach(([cx, cz], idx) => {
+        const dir = idx < 2 ? -1 : 1;
+        addBox(0.42, 0.06, 0.42, cx, 0.45, cz, MAT.fabricWhite);
+        addBox(0.42, 0.48, 0.06, cx, 0.7, cz + dir * 0.19, MAT.fabricWhite);
+        addBox(0.04, 0.44, 0.04, cx - 0.16, 0.22, cz - 0.16, MAT.woodDark);
+        addBox(0.04, 0.44, 0.04, cx + 0.16, 0.22, cz - 0.16, MAT.woodDark);
+        addBox(0.04, 0.44, 0.04, cx - 0.16, 0.22, cz + 0.16, MAT.woodDark);
+        addBox(0.04, 0.44, 0.04, cx + 0.16, 0.22, cz + 0.16, MAT.woodDark);
+      });
+
+      // ==================== 3. COZINHA (X: 5.6 a 8.8, Z: 4.1 a 7.2) ====================
+      // Bancada em L de granito preto
+      addBox(0.6, 0.9, 1.8, 6.2, 0.45, 6.25, MAT.darkGrey); // Balcão península base
+      addBox(0.68, 0.05, 1.86, 6.2, 0.92, 6.25, MAT.graniteBlack); // Tampo península
+      addBox(2.2, 0.9, 0.65, 7.6, 0.45, 6.8, MAT.wood); // Balcão da pia (madeira clara)
+      addBox(2.25, 0.05, 0.68, 7.6, 0.92, 6.8, MAT.graniteBlack); // Tampo da pia
+      // Revestimento 3D branco na parede da pia
+      addBox(2.4, 0.65, 0.04, 7.5, 1.25, 7.1, MAT.panel3DKitchen);
+      // Forno embutido inox + Coifa preta
+      addBox(0.55, 0.55, 0.08, 7.9, 0.45, 6.46, MAT.stainless);
+      addBox(0.45, 0.35, 0.09, 7.9, 0.45, 6.45, MAT.blackMetal);
+      addBox(0.7, 0.12, 0.5, 7.9, 1.85, 6.85, MAT.blackMetal); // Base coifa
+      addBox(0.25, 0.9, 0.25, 7.9, 2.35, 6.95, MAT.blackMetal); // Duto coifa
+      // 3 Banquetas pretas
+      for (let i = 0; i < 3; i++) {
+        const bz = 5.65 + i * 0.55;
+        addBox(0.32, 0.05, 0.32, 5.75, 0.66, bz, MAT.blackMetal);
+        addBox(0.32, 0.28, 0.05, 5.6, 0.82, bz, MAT.blackMetal);
+        addBox(0.04, 0.65, 0.04, 5.75, 0.325, bz, MAT.blackMetal);
+      }
+      // Armário aéreo escuro cinza chumbo com nichos em madeira (parede Z=4.1)
+      addBox(2.2, 0.75, 0.42, 7.0, 2.15, 4.38, MAT.darkGrey);
+      addBox(1.8, 0.04, 0.44, 6.8, 1.78, 4.38, MAT.wood);
+      // Geladeira inox
+      addBox(0.75, 1.85, 0.72, 8.2, 0.925, 4.5, MAT.stainless);
+
+      // ==================== 4. DORMITÓRIO 01 (X: 0 a 2.9, Z: 0 a 3.1) ====================
+      // Cama de casal
+      addBox(1.5, 0.35, 1.9, 1.65, 0.175, 1.35, MAT.woodDark);
+      addBox(1.44, 0.22, 1.84, 1.65, 0.44, 1.35, MAT.fabricWhite);
+      addBox(1.46, 0.12, 1.15, 1.65, 0.52, 1.68, MAT.fabricBrown);
+      addBox(1.55, 0.85, 0.08, 1.65, 0.65, 0.4, MAT.fabricBrown); // Cabeceira
+      // Painel madeira e armários aéreos brancos
+      addBox(2.6, 1.85, 0.04, 1.5, 0.95, 0.1, MAT.wood);
+      addBox(2.6, 0.75, 0.4, 1.5, 2.25, 0.28, MAT.whiteMatte);
+      // Guarda-roupa branco com moldura de madeira (parede Leste do quarto, X=2.55)
+      addBox(0.55, 2.4, 1.8, 2.55, 1.2, 1.35, MAT.whiteMatte);
+      addBox(0.58, 2.44, 0.06, 2.55, 1.22, 0.45, MAT.wood);
+      addBox(0.58, 2.44, 0.06, 2.55, 1.22, 2.25, MAT.wood);
+      // Aparador baixo sob a janela
+      addBox(1.5, 0.55, 0.38, 1.0, 0.275, 2.8, MAT.whiteMatte);
+      addBox(1.52, 0.04, 0.4, 1.0, 0.56, 2.8, MAT.wood);
+
+      // ==================== 5. BANHO SOCIAL (X: 2.9 a 4.25, Z: 0 a 3.1) ====================
+      // Revestimento nas paredes internas
+      addBox(1.22, 2.8, 0.04, 3.57, 1.4, 0.1, MAT.bathTile);
+      addBox(0.04, 2.8, 2.95, 2.98, 1.4, 1.55, MAT.bathTile);
+      addBox(0.04, 2.8, 2.95, 4.17, 1.4, 1.55, MAT.bathTile);
+      // Box de vidro com perfil preto e chuveiro
+      addBox(1.2, 1.95, 0.03, 3.57, 0.975, 1.05, MAT.glass);
+      addBox(1.2, 0.05, 0.05, 3.57, 1.95, 1.05, MAT.blackMetal);
+      addBox(0.22, 0.04, 0.22, 3.57, 2.2, 0.35, MAT.blackMetal); // Chuveiro
+      // Vaso sanitário branco
+      addBox(0.38, 0.4, 0.52, 3.9, 0.2, 1.6, MAT.whiteMatte);
+      addBox(0.38, 0.38, 0.18, 4.02, 0.56, 1.6, MAT.whiteMatte);
+      // Bancada mármore branco + torneira preta + espelho oval
+      addBox(0.7, 0.78, 0.45, 3.45, 0.39, 2.45, MAT.whiteMatte);
+      addBox(0.74, 0.14, 0.48, 3.45, 0.85, 2.45, MAT.marbleWhite);
+      addBox(0.04, 0.22, 0.04, 3.45, 1.02, 2.6, MAT.blackMetal);
+      const mirror1 = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.03, 24), MAT.mirror);
+      mirror1.rotation.z = Math.PI / 2;
+      mirror1.position.set(3.03, 1.55, 2.45);
+      scene.add(mirror1);
+
+      // ==================== 6. DORMITÓRIO 02 (X: 4.25 a 7.05, Z: 0 a 3.1) ====================
+      // Cama de solteiro
+      addBox(0.95, 0.35, 1.9, 5.9, 0.175, 0.95, MAT.woodDark);
+      addBox(0.9, 0.22, 1.85, 5.9, 0.44, 0.95, MAT.fabricDarkGrey);
+      // Guarda-roupa de correr
+      addBox(1.5, 2.35, 0.55, 5.2, 1.175, 2.7, MAT.whiteMatte);
+      addBox(1.54, 0.06, 0.58, 5.2, 2.36, 2.7, MAT.wood);
+      // Escrivaninha suspensa + cadeira preta + notebook
+      addBox(0.45, 0.05, 0.95, 4.55, 0.75, 0.9, MAT.wood);
+      addBox(0.3, 0.02, 0.22, 4.55, 0.79, 0.9, MAT.blackMetal);
+      addBox(0.42, 0.06, 0.42, 4.95, 0.48, 0.9, MAT.blackMetal);
+      addBox(0.06, 0.45, 0.42, 5.14, 0.72, 0.9, MAT.blackMetal);
+      // Espelho de corpo inteiro com moldura dourada
+      addBox(0.04, 1.75, 0.6, 4.35, 1.0, 2.0, MAT.gold);
+      addBox(0.05, 1.67, 0.52, 4.36, 1.0, 2.0, MAT.mirror);
+
+      // ==================== 7. BANHO SUÍTE (X: 7.05 a 8.4, Z: 0 a 3.1) ====================
+      addBox(1.22, 2.8, 0.04, 7.72, 1.4, 0.1, MAT.bathTile);
+      addBox(0.04, 2.8, 2.95, 7.13, 1.4, 1.55, MAT.bathTile);
+      addBox(0.04, 2.8, 2.95, 8.32, 1.4, 1.55, MAT.bathTile);
+      addBox(1.2, 1.95, 0.03, 7.72, 0.975, 1.05, MAT.glass);
+      addBox(1.2, 0.05, 0.05, 7.72, 1.95, 1.05, MAT.blackMetal);
+      addBox(0.22, 0.04, 0.22, 7.72, 2.2, 0.35, MAT.blackMetal);
+      addBox(0.38, 0.4, 0.52, 8.05, 0.2, 1.6, MAT.whiteMatte);
+      addBox(0.38, 0.38, 0.18, 8.17, 0.56, 1.6, MAT.whiteMatte);
+      addBox(0.7, 0.78, 0.45, 7.6, 0.39, 2.45, MAT.whiteMatte);
+      addBox(0.74, 0.14, 0.48, 7.6, 0.85, 2.45, MAT.marbleWhite);
+      addBox(0.04, 0.22, 0.04, 7.6, 1.02, 2.6, MAT.blackMetal);
+      const mirror2 = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.03, 24), MAT.mirror);
+      mirror2.rotation.z = Math.PI / 2;
+      mirror2.position.set(7.18, 1.55, 2.45);
+      scene.add(mirror2);
+
+      // ==================== 8. SUÍTE (X: 8.4 a 11.3, Z: 0 a 3.1) ====================
+      // Cama de casal
+      addBox(1.55, 0.35, 1.95, 9.85, 0.175, 1.35, MAT.woodDark);
+      addBox(1.5, 0.22, 1.9, 9.85, 0.44, 1.35, MAT.fabricWhite);
+      addBox(1.52, 0.12, 1.2, 9.85, 0.52, 1.68, MAT.fabricBrown);
+      addBox(1.6, 0.85, 0.08, 9.85, 0.65, 0.38, MAT.fabricBrown);
+      // Painel madeira + armários aéreos brancos
+      addBox(2.65, 1.85, 0.04, 9.85, 0.95, 0.1, MAT.wood);
+      addBox(2.65, 0.75, 0.4, 9.85, 2.25, 0.28, MAT.whiteMatte);
+      // Dois criados-mudos
+      addBox(0.45, 0.48, 0.4, 8.85, 0.24, 0.35, MAT.wood);
+      addBox(0.45, 0.48, 0.4, 10.85, 0.24, 0.35, MAT.wood);
+      // Escrivaninha de madeira + cadeira bege + notebook
+      addBox(1.3, 0.05, 0.45, 10.45, 0.75, 3.65, MAT.wood);
+      addBox(0.45, 0.06, 0.42, 10.45, 0.46, 3.25, MAT.fabricBeige);
+      addBox(0.45, 0.45, 0.06, 10.45, 0.7, 3.06, MAT.fabricBeige);
+      // TV na parede
+      addBox(1.2, 0.7, 0.04, 9.85, 1.45, 3.98, MAT.blackMetal);
+      addBox(1.14, 0.64, 0.02, 9.85, 1.45, 3.95, MAT.tvScreen);
+
+      // ==================== 9. ÁREA DE SERVIÇO (X: 8.8 a 11.3, Z: 4.1 a 5.6) ====================
+      // Armário alto branco/madeira
+      addBox(0.65, 2.1, 0.55, 9.25, 1.05, 4.45, MAT.whiteMatte);
+      addBox(0.68, 2.12, 0.05, 8.92, 1.06, 4.45, MAT.wood);
+      // Máquina de lavar roupa frontal
+      addBox(0.65, 0.85, 0.6, 9.95, 0.425, 4.5, MAT.whiteMatte);
+      const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.04, 24), MAT.blackMetal);
+      drum.rotation.x = Math.PI / 2;
+      drum.position.set(9.95, 0.48, 4.81);
+      scene.add(drum);
+      // Bancada granito preto com armário branco
+      addBox(0.8, 0.85, 0.58, 10.75, 0.425, 4.5, MAT.whiteMatte);
+      addBox(1.5, 0.05, 0.62, 10.35, 0.88, 4.5, MAT.graniteBlack);
+    }
+
+    // =========================================================================
+    // 5. ILUMINAÇÃO (DIA / NOITE)
+    // =========================================================================
+    function initLighting() {
+      ambientLight = new THREE.AmbientLight(0xffffff, 0.42);
+      scene.add(ambientLight);
+
+      hemiLight = new THREE.HemisphereLight(0xdceeff, 0x6b705c, 0.55);
+      scene.add(hemiLight);
+
+      sunLight = new THREE.DirectionalLight(0xfff5e4, 1.15);
+      sunLight.position.set(-10, 18, 14);
+      sunLight.castShadow = true;
+      sunLight.shadow.mapSize.width = 2048;
+      sunLight.shadow.mapSize.height = 2048;
+      sunLight.shadow.camera.near = 1;
+      sunLight.shadow.camera.far = 50;
+      const d = 14;
+      sunLight.shadow.camera.left = -d;
+      sunLight.shadow.camera.right = d;
+      sunLight.shadow.camera.top = d;
+      sunLight.shadow.camera.bottom = -d;
+      sunLight.shadow.bias = -0.0005;
+      scene.add(sunLight);
+
+      // Luzes internas (plafons)
+      addCeilingLight(1.6, 2.8, 5.6, 0xffe4b5, 0.6, 6.5);  // Sala Estar
+      addCeilingLight(4.4, 2.8, 5.6, 0xffe4b5, 0.55, 6);   // Sala Jantar
+      addCeilingLight(7.2, 2.8, 5.6, 0xfff3d6, 0.6, 6);    // Cozinha
+      addCeilingLight(1.5, 2.8, 1.6, 0xffe4b5, 0.55, 5.5); // Dorm 01
+      addCeilingLight(3.6, 2.8, 1.6, 0xffffff, 0.5, 4.5);  // Banho Social
+      addCeilingLight(5.6, 2.8, 1.6, 0xffe4b5, 0.55, 5.5); // Dorm 02
+      addCeilingLight(7.7, 2.8, 1.6, 0xffffff, 0.5, 4.5);  // Banho Suíte
+      addCeilingLight(9.8, 2.8, 1.6, 0xffe4b5, 0.6, 6);    // Suíte
+      addCeilingLight(10.0, 2.8, 4.8, 0xffffff, 0.5, 4.5); // Área de Serviço
+
+      updateLightingState();
+    }
+
+    function updateLightingState() {
+      if (isNight) {
+        scene.background = new THREE.Color(0x0b1020);
+        scene.fog = new THREE.FogExp2(0x0b1020, 0.015);
+        sunLight.intensity = 0.12;
+        sunLight.color.setHex(0x88aaff);
+        hemiLight.intensity = 0.18;
+        ambientLight.intensity = 0.15;
+        internalLights.forEach(l => l.intensity = 1.45);
+        emissiveFixtures.forEach(m => m.emissiveIntensity = 2.0);
+        ledCoveMaterials.forEach(m => m.emissiveIntensity = 2.5);
+        document.getElementById('light-icon').innerText = '🌙';
+        document.getElementById('light-label').innerText = 'Noite';
+      } else {
+        scene.background = new THREE.Color(0xcce4f7);
+        scene.fog = new THREE.FogExp2(0xcce4f7, 0.008);
+        sunLight.intensity = 1.15;
+        sunLight.color.setHex(0xfff5e4);
+        hemiLight.intensity = 0.55;
+        ambientLight.intensity = 0.42;
+        internalLights.forEach(l => l.intensity = 0.35);
+        emissiveFixtures.forEach(m => m.emissiveIntensity = 0.6);
+        ledCoveMaterials.forEach(m => m.emissiveIntensity = 0.9);
+        document.getElementById('light-icon').innerText = '☀️';
+        document.getElementById('light-label').innerText = 'Dia';
+      }
+    }
+
+    window.toggleLighting = function () {
+      isNight = !isNight;
+      updateLightingState();
+    };
+
+    window.toggleRoof = function () {
+      isRoofVisible = !isRoofVisible;
+      roofGroup.visible = isRoofVisible;
+      document.getElementById('roof-label').innerText = isRoofVisible ? 'Ocultar Teto' : 'Exibir Teto';
+    };
+
+    // =========================================================================
+    // 6. MODOS DE CÂMERA E TELEPORTE RÁPIDO
+    // =========================================================================
+    const PRESETS = {
+      fachada:      { label: 'Fachada / Garagem', pos: [-6.5, 2.6, 5.2], look: [0.5, 1.6, 4.2], mode: 'orbit' },
+      sala_estar:   { label: 'Sala de Estar',     pos: [1.5, EYE_HEIGHT, 6.1], look: [1.55, 1.25, 4.2], mode: 'walk' },
+      sala_jantar:  { label: 'Sala de Jantar',    pos: [3.6, EYE_HEIGHT, 4.9], look: [4.6, 0.9, 6.2], mode: 'walk' },
+      cozinha:      { label: 'Cozinha',           pos: [5.9, EYE_HEIGHT, 5.0], look: [7.6, 1.0, 6.6], mode: 'walk' },
+      hall:         { label: 'Hall',              pos: [3.6, EYE_HEIGHT, 3.6], look: [6.8, 1.3, 3.6], mode: 'walk' },
+      dorm1:        { label: 'Dormitório 01',     pos: [1.2, EYE_HEIGHT, 2.3], look: [1.65, 1.0, 0.8], mode: 'walk' },
+      banho_social: { label: 'Banho Social',      pos: [3.6, EYE_HEIGHT, 2.6], look: [3.57, 1.0, 0.6], mode: 'walk' },
+      dorm2:        { label: 'Dormitório 02',     pos: [5.8, EYE_HEIGHT, 2.2], look: [5.4, 1.0, 0.8], mode: 'walk' },
+      banho_suite:  { label: 'Banho Suíte',       pos: [7.7, EYE_HEIGHT, 2.6], look: [7.72, 1.0, 0.6], mode: 'walk' },
+      suite:        { label: 'Suíte',             pos: [9.8, EYE_HEIGHT, 2.8], look: [9.85, 1.0, 0.6], mode: 'walk' },
+      lavanderia:   { label: 'Área de Serviço',   pos: [9.9, EYE_HEIGHT, 6.2], look: [9.9, 1.0, 4.4], mode: 'walk' },
+      aerea:        { label: 'Vista Aérea',       pos: [5.6, 15.5, 15.5], look: [5.6, 0.5, 3.6], mode: 'orbit' }
+    };
+
+    window.setMode = function (mode) {
+      currentMode = mode;
+      const btnWalk = document.getElementById('btn-mode-walk');
+      const btnOrbit = document.getElementById('btn-mode-orbit');
+      const hintOrbit = document.getElementById('controls-hint-orbit');
+      const hintWalk = document.getElementById('controls-hint-walk');
+      const dpad = document.getElementById('mobile-dpad');
+
+      if (mode === 'walk') {
+        btnWalk.classList.add('btn-active');
+        btnOrbit.classList.remove('btn-active');
+        hintOrbit.classList.add('hidden');
+        hintWalk.classList.remove('hidden');
+        dpad.classList.remove('hidden');
+        controls.enabled = false;
+        // Sincronizar yaw/pitch com a direção atual da câmera
+        const dir = new THREE.Vector3();
+        camera.getWorldDirection(dir);
+        yaw = Math.atan2(-dir.x, -dir.z);
+        pitch = Math.asin(Math.max(-0.95, Math.min(0.95, dir.y)));
+      } else {
+        btnOrbit.classList.add('btn-active');
+        btnWalk.classList.remove('btn-active');
+        hintWalk.classList.add('hidden');
+        hintOrbit.classList.remove('hidden');
+        dpad.classList.add('hidden');
+        controls.enabled = true;
+      }
+    };
+
+    window.teleportTo = function (key) {
+      const p = PRESETS[key];
+      if (!p) return;
+      document.getElementById('current-room-label').innerText = p.label;
+
+      if (key === 'aerea' && isRoofVisible) {
+        // Sugestão amigável: mantém teto, usuário pode ocultar com 1 clique
+      }
+
+      if (p.mode === 'walk' && currentMode !== 'walk') {
+        setMode('walk');
+      } else if (p.mode === 'orbit' && currentMode !== 'orbit') {
+        setMode('orbit');
+      }
+
+      animTargetPos = new THREE.Vector3(...p.pos);
+      animTargetLook = new THREE.Vector3(...p.look);
+    };
+
+    // =========================================================================
+    // 7. EVENTOS DE INPUT E LOOP DE ANIMAÇÃO
+    // =========================================================================
+    function initEvents() {
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      window.addEventListener('keydown', (e) => {
+        keys[e.key.toLowerCase()] = true;
+      });
+      window.addEventListener('keyup', (e) => {
+        keys[e.key.toLowerCase()] = false;
+      });
+
+      const dom = renderer.domElement;
+      dom.addEventListener('mousedown', (e) => {
+        if (currentMode === 'walk') {
+          isDraggingLook = true;
+          prevMouseX = e.clientX;
+          prevMouseY = e.clientY;
+        }
+      });
+      window.addEventListener('mouseup', () => { isDraggingLook = false; });
+      window.addEventListener('mousemove', (e) => {
+        if (currentMode === 'walk' && isDraggingLook) {
+          const dx = e.clientX - prevMouseX;
+          const dy = e.clientY - prevMouseY;
+          prevMouseX = e.clientX;
+          prevMouseY = e.clientY;
+          yaw -= dx * 0.004;
+          pitch = Math.max(-1.2, Math.min(1.2, pitch - dy * 0.004));
+        }
+      });
+
+      // Touch look no modo passeio
+      dom.addEventListener('touchstart', (e) => {
+        if (currentMode === 'walk' && e.touches.length === 1) {
+          isDraggingLook = true;
+          prevMouseX = e.touches[0].clientX;
+          prevMouseY = e.touches[0].clientY;
+        }
+      }, { passive: true });
+      dom.addEventListener('touchend', () => { isDraggingLook = false; });
+      dom.addEventListener('touchmove', (e) => {
+        if (currentMode === 'walk' && isDraggingLook && e.touches.length === 1) {
+          const dx = e.touches[0].clientX - prevMouseX;
+          const dy = e.touches[0].clientY - prevMouseY;
+          prevMouseX = e.touches[0].clientX;
+          prevMouseY = e.touches[0].clientY;
+          yaw -= dx * 0.005;
+          pitch = Math.max(-1.2, Math.min(1.2, pitch - dy * 0.005));
+        }
+      }, { passive: true });
+    }
+
+    function updateWalkMovement(dt) {
+      const speed = 3.2 * dt;
+      const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
+      const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+
+      if (keys['w'] || keys['arrowup'] || mobileMove.f) camera.position.addScaledVector(forward, speed);
+      if (keys['s'] || keys['arrowdown'] || mobileMove.b) camera.position.addScaledVector(forward, -speed);
+      if (keys['a'] || keys['arrowleft'] || mobileMove.l) camera.position.addScaledVector(right, -speed);
+      if (keys['d'] || keys['arrowright'] || mobileMove.r) camera.position.addScaledVector(right, speed);
+      if (keys['q']) camera.position.y = Math.max(0.6, camera.position.y - speed * 0.7);
+      if (keys['e']) camera.position.y = Math.min(2.6, camera.position.y + speed * 0.7);
+
+      // Limites básicos do terreno (10m x 20m)
+      camera.position.x = Math.max(-4.2, Math.min(15.2, camera.position.x));
+      camera.position.z = Math.max(-1.1, Math.min(8.3, camera.position.z));
+
+      const lookDir = new THREE.Vector3(
+        -Math.sin(yaw) * Math.cos(pitch),
+        Math.sin(pitch),
+        -Math.cos(yaw) * Math.cos(pitch)
+      );
+      camera.lookAt(camera.position.clone().add(lookDir));
+    }
+
+    let lastTime = performance.now();
+    function animate() {
+      requestAnimationFrame(animate);
+      const now = performance.now();
+      const dt = Math.min(0.1, (now - lastTime) / 1000);
+      lastTime = now;
+
+      if (animTargetPos && animTargetLook) {
+        camera.position.lerp(animTargetPos, 0.12);
+        if (currentMode === 'orbit') {
+          controls.target.lerp(animTargetLook, 0.12);
+        } else {
+          const dir = animTargetLook.clone().sub(camera.position).normalize();
+          yaw = Math.atan2(-dir.x, -dir.z);
+          pitch = Math.asin(Math.max(-0.95, Math.min(0.95, dir.y)));
+          camera.lookAt(animTargetLook);
+        }
+        if (camera.position.distanceTo(animTargetPos) < 0.05) {
+          camera.position.copy(animTargetPos);
+          if (currentMode === 'orbit') controls.target.copy(animTargetLook);
+          animTargetPos = null;
+          animTargetLook = null;
+        }
+      } else if (currentMode === 'walk') {
+        updateWalkMovement(dt);
+      }
+
+      if (currentMode === 'orbit') {
+        controls.update();
+      }
+      renderer.render(scene, camera);
+    }
+
+    // =========================================================================
+    // 8. INICIALIZAÇÃO
+    // =========================================================================
+    window.onload = function () {
+      const container = document.getElementById('canvas-container');
+      scene = new THREE.Scene();
+
+      camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 120);
+      camera.position.set(5.6, 15.5, 15.5);
+
+      renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.outputEncoding = THREE.sRGBEncoding;
+      container.appendChild(renderer.domElement);
+
+      controls = new THREE.OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.08;
+      controls.target.set(5.6, 0.5, 3.6);
+      controls.maxPolarAngle = Math.PI / 2 - 0.02;
+
+      initMaterials();
+      buildLotAndExterior();
+      buildStructure();
+      buildFurniture();
+      initLighting();
+      initEvents();
+
+      animate();
+    };
+  </script>
+</body>
+</html>
