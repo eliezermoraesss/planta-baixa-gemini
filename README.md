@@ -1,8 +1,8 @@
-# 🏠 Casa K10 66m² — Tour 3D Interativo (versão Gemini)
+# 🏠 Planta da Casa 66m² — Tour 3D Interativo (versão Gemini)
 
-Tour 3D interativo da planta da **Casa K10**: casa térrea de **66 m²** em terreno de **10 m × 20 m** (projeto K10 Construtora), em escala 1:1. Esta é a versão gerada no **Gemini** — a mais completa das duas, com interface em painéis de vidro (glassmorphism).
+Tour 3D interativo da planta da casa: casa térrea de **66 m²** em terreno de **10 m × 20 m** (planta da construtora), em escala 1:1. Esta é a versão gerada no **Gemini** — a mais completa das duas, com interface em painéis de vidro (glassmorphism).
 
-🌐 **Site publicado:** https://casa-k10-3d-gemini.vercel.app
+🌐 **Site publicado:** https://casa-planta-3d-gemini.vercel.app
 
 ## A planta
 
@@ -41,5 +41,5 @@ python3 -m http.server 8000
 
 ## Outras versões do mesmo projeto
 
-- **Versão Claude** (leve e direta): https://casa-k10-3d-claude.vercel.app
-- **Versão Muse** (juntando o melhor das duas): https://casa-k10-3d-muse.vercel.app
+- **Versão Claude** (leve e direta): https://casa-planta-3d-claude.vercel.app
+- **Versão Muse** (juntando o melhor das duas): https://casa-planta-3d-muse.vercel.app
